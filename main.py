@@ -43,3 +43,20 @@ def create_loan(payload: LoanCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(loan)
     return loan
+
+@app.get("/loans", response_model=list[LoanResponse])
+def list_loans(
+    loan_status: str | None = Query(default=None, alias="status", pattern="^(active|returned)$"),
+    borrower_email: str | None = None,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    result = select(Loan)
+    if loan_status is not None:
+        result = result.where(Loan.status == loan_status)
+    if borrower_email is not None:
+        result = result.where(Loan.borrower_email == borrower_email)
+
+    result = result.offset(skip).limit(limit)
+    return list(db.scalars(result).all())
