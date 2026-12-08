@@ -60,3 +60,14 @@ def list_loans(
 
     result = result.offset(skip).limit(limit)
     return list(db.scalars(result).all())
+
+@app.get("/loans/{loan_id}", response_model=LoanResponse)
+def get_loan(loan_id: int, db: Session = Depends(get_db)):
+    loan = db.get(Loan, loan_id)
+
+    if loan is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No existe ningun registro asociado al id='{loan_id}'",
+            )
+    return loan
