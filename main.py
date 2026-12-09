@@ -71,3 +71,24 @@ def get_loan(loan_id: int, db: Session = Depends(get_db)):
             detail=f"No existe ningun registro asociado al id='{loan_id}'",
             )
     return loan
+
+@app.put("/loans/{loan_id}")
+def return_loan(loan_id: int, db: Session = Depends(get_db)):
+    loan = db.get(Loan, loan_id)
+
+    if loan is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, 
+            detail=f"No existe ningun registro asociado al id='{loan_id}'")
+
+    if loan.status == "returned":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El item ya fue devuelto",
+        )
+
+    loan.status = "returned"
+    db.commit()
+    db.refresh(loan)
+
+    return loan
