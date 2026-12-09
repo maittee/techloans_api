@@ -92,3 +92,41 @@ def return_loan(loan_id: int, db: Session = Depends(get_db)):
     db.refresh(loan)
 
     return loan
+
+@app.delete("/loans/{loan_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_loan(loan_id: int, db: Session = Depends(get_db)):
+    loan = db.get(Loan, loan_id)
+    if loan is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No existe ningun registro asociado al id='{loan_id}'")
+
+    if loan.status == "active":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se puede borrar mientras esté el item prestado.",
+        )
+
+    db.delete(loan)
+    db.commit()
+    return None
+
+@app.get("/loans/summary")
+def get_summary(db: Session = Depends(get_db)):
+
+    active_loans = db.scalar(
+            select(func.count(Loan.id)).where(
+                Loan.status == "active",
+            )
+        ) or 0
+
+    returned_loans = db.scalar(
+            select(func.count(Loan.id)).where(
+                Loan.status == "returned",
+            )
+        ) or 0
+
+    return {
+        "active_loans": active_loans,
+        "returned_loans": returned_loans
+    }
