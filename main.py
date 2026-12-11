@@ -10,6 +10,7 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="TechLoans API con SQLite")
 
+# Rutas de colección
 @app.post("/loans", response_model=LoanResponse, status_code=status.HTTP_201_CREATED)
 def create_loan(payload: LoanCreate, db: Session = Depends(get_db)):
     clean_name = payload.item_name.strip()
@@ -61,6 +62,29 @@ def list_loans(
     result = result.offset(skip).limit(limit)
     return list(db.scalars(result).all())
 
+# Rutas estaticas
+#Colocar rutas especiales como por ejemplo /loans/stats
+@app.get("/loans/summary")
+def get_summary(db: Session = Depends(get_db)):
+
+    active_loans = db.scalar(
+            select(func.count(Loan.id)).where(
+                Loan.status == "active",
+            )
+        ) or 0
+
+    returned_loans = db.scalar(
+            select(func.count(Loan.id)).where(
+                Loan.status == "returned",
+            )
+        ) or 0
+
+    return {
+        "active_loans": active_loans,
+        "returned_loans": returned_loans
+    }
+
+# Rutas recurso individual 
 @app.get("/loans/{loan_id}", response_model=LoanResponse)
 def get_loan(loan_id: int, db: Session = Depends(get_db)):
     loan = db.get(Loan, loan_id)
@@ -110,23 +134,3 @@ def delete_loan(loan_id: int, db: Session = Depends(get_db)):
     db.delete(loan)
     db.commit()
     return None
-
-@app.get("/loans/summary")
-def get_summary(db: Session = Depends(get_db)):
-
-    active_loans = db.scalar(
-            select(func.count(Loan.id)).where(
-                Loan.status == "active",
-            )
-        ) or 0
-
-    returned_loans = db.scalar(
-            select(func.count(Loan.id)).where(
-                Loan.status == "returned",
-            )
-        ) or 0
-
-    return {
-        "active_loans": active_loans,
-        "returned_loans": returned_loans
-    }
